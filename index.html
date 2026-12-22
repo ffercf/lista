@@ -30,6 +30,7 @@ button:disabled{opacity:.5;cursor:default}
 #who{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;overflow-wrap:anywhere}
 #tel{margin:8px 0 20px;font-size:18px}
 #open{background:var(--sun);color:#11142a;border:0;font-size:20px;font-weight:800;min-height:64px;width:100%;margin-bottom:10px}
+#shr{background:var(--sun);color:#11142a;border:0!important;font-size:20px;font-weight:800;min-height:64px;width:100%;margin-bottom:10px}#modes{margin:-8px 0 20px}#modes [aria-pressed=true]{background:#fff;color:#1f3fd6}#tel ol{margin:0;padding-left:22px}
 #top button:not(#open){border-color:#ffffff80}
 #bub{background:#fff;color:#11142a;border-radius:18px 18px 18px 4px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 #top .soft{color:#e2e7ff}
@@ -38,13 +39,14 @@ button:disabled{opacity:.5;cursor:default}
 <header id="top"><div class="in">
 <div class="row" style="justify-content:space-between"><h1>Painel de mensagens</h1><span id="count" aria-live="polite"></span></div>
 <div id="bar"><div id="fill"></div></div>
+<div id="modes" class="row" role="group" aria-label="Modo de envio" hidden><button id="m1" type="button">Um por um</button><button id="m5" type="button">Foto para 5 por vez</button></div>
 <div class="go"><div>
 <p id="who">Carregue sua planilha</p><p id="tel"></p>
 <a id="open" class="btn" target="_blank" rel="noopener" hidden>Abrir conversa</a>
-<label id="start" for="file" class="btn" style="font-weight:800;background:var(--sun);color:#11142a;border:0;font-size:20px;min-height:64px;width:100%;margin-bottom:10px">Escolher planilha</label>
+<button id="shr" type="button" hidden></button><label id="start" for="file" class="btn" style="font-weight:800;background:var(--sun);color:#11142a;border:0;font-size:20px;min-height:64px;width:100%;margin-bottom:10px">Escolher planilha</label>
 <div class="row"><button id="skip" type="button">Pular</button><button id="undo" type="button">Voltar um</button><button id="copy" type="button" hidden>Copiar foto</button></div>
 <p id="note" role="status"></p><p id="tip" class="soft" style="margin-top:12px" aria-live="polite"></p>
-</div><div><p class="soft" style="margin-bottom:6px">Mensagem para este paciente</p><div id="bub"></div></div></div>
+</div><div><p class="soft" style="margin-bottom:6px"><span id="bl">Mensagem para este paciente</span></p><div id="bub"></div></div></div>
 </div></header>
 
 <style>
@@ -75,7 +77,7 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{displa
 <input id="q" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
 <div class="row"><button id="all" type="button">Marcar todos</button><button id="none" type="button">Desmarcar todos</button><span id="sum" class="soft"></span></div>
 <ul id="list"></ul><button id="more" type="button" hidden>Mostrar mais</button>
-<div class="row"><button id="xl" type="button">Baixar planilha atualizada</button><button id="xc" type="button">Copiar contatos</button></div>
+<div class="row"><button id="xl" type="button">Baixar planilha atualizada</button><button id="xc" type="button">Copiar contatos</button><button id="vc" type="button">Baixar contatos para a agenda</button></div>
 <p id="xmsg" role="status" class="soft">Junta os contatos importados e os adicionados em uma lista só.</p>
 </section>
 <section class="msg"><h2>Mensagem</h2>
@@ -84,7 +86,7 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{displa
 <div class="row"><button type="button" data-ins="{nome}">Inserir nome</button><button type="button" data-ins="{nome completo}">Inserir nome completo</button></div>
 <label class="soft" style="display:block">Abrir conversas em<select id="via"><option value="app">Aplicativo do WhatsApp</option><option value="web">WhatsApp Web, no computador</option></select></label>
 <h2 style="margin-top:32px">Foto ou vídeo</h2>
-<p class="soft">O WhatsApp não deixa uma página anexar arquivos sozinha. Aqui você deixa a foto pronta para copiar e cola em cada conversa. O vídeo, você anexa pelo clipe do WhatsApp.</p>
+<p class="soft">No celular, o jeito mais rápido é o modo Foto para 5 por vez, que aparece no topo depois que você escolhe o arquivo. No modo um por um, copie a foto uma vez só e cole em cada conversa.</p>
 <div class="row"><button id="mpick" type="button">Escolher foto ou vídeo</button><button id="mdel" type="button" hidden>Remover</button><input id="mfile" type="file" accept="image/*,video/*" hidden></div>
 <div id="prev"></div>
 <h2 style="margin-top:32px">Envio</h2>
@@ -114,7 +116,7 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{displa
 <script>{
 const $=i=>document.getElementById(i),KEY='painel-msg-1';
 const DEF='Olá, {nome}! Aqui é da clínica. Temos um recado para você.\n\nSe não quiser mais receber nossas mensagens, responda SAIR.';
-const blank=()=>({rows:null,add:[],log:[],run:0,media:null,cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
+const blank=()=>({rows:null,add:[],log:[],run:0,media:null,mode:1,num:{},vcf:{},cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
 let S=blank(),P=[],shown=150,media=null,mediaUrl='',cur=null;
 const EX=[['Ana Souza','(11) 95555-0101'],['Bruno Lima','(11) 95555-0102'],['Carla Mendes','(11) 95555-0103']];
 function phone(v){
@@ -137,6 +139,12 @@ const ok=p=>p.tel&&!p.dup,on=p=>ok(p)&&!S.off[p.id];
 function text(p,msg=S.msg){const f=(p.name.split(/\s+/)[0]||''),n=f&&f===f.toUpperCase()?f[0]+f.slice(1).toLowerCase():f;
   return msg.replace(/\{nome completo\}/gi,()=>p.name).replace(/\{nome\}/gi,()=>n)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('note').textContent='Atenção: este navegador não conseguiu gravar os dados. Baixe uma cópia de segurança do histórico.'}}
+const canShare=()=>{try{return self===top&&!!media&&!!navigator.canShare&&navigator.canShare({files:[file()]})}catch(e){return false}};
+const file=()=>new File([media],S.media?.name||media.name||'foto.jpg',{type:media.type});
+const group=()=>P.filter(p=>on(p)&&!S.done[p.id]).slice(0,5);
+const plain=()=>S.msg.replace(/,?[ \t]*\{nome( completo)?\}/gi,'');
+// Número fixo de cada paciente, para achar rápido na agenda e no WhatsApp.
+function label(p){if(!S.num[p.tel])S.num[p.tel]=Math.max(0,...Object.values(S.num))+1;return`Paciente ${String(S.num[p.tel]).padStart(3,'0')} ${p.name}`.trim()}
 function head(){
   const live=has(),sel=P.filter(on),dn=sel.filter(p=>S.done[p.id]).length;
   cur=sel.find(p=>!S.done[p.id])||null;
@@ -144,7 +152,12 @@ function head(){
   $('open').hidden=!live||!cur;$('start').hidden=live;$('skip').disabled=!live||!cur;$('undo').disabled=!S.hist.length;
   $('who').textContent=!live?'Carregue sua planilha':cur?cur.name||'Sem nome':sel.length?'Lista concluída':'Ninguém marcado';
   $('tel').textContent=!live?'Escolha o arquivo ou arraste para cá':cur?show(cur.tel):sel.length?'Para mandar outra mensagem, toque em Começar novo envio.':'Marque quem vai receber na lista abaixo.';
-  const p=cur||sel[0]||P[0];$('bub').textContent=p?text(p):S.msg;
+  const can=live&&canShare(),five=can&&S.mode===5&&!!cur;
+  $('modes').hidden=!can;$('m1').setAttribute('aria-pressed',S.mode!==5);$('m5').setAttribute('aria-pressed',S.mode===5);
+  const p=cur||sel[0]||P[0];$('bub').textContent=five?plain():p?text(p):S.msg;$('bl').textContent=five?'Mensagem para estes pacientes':'Mensagem para este paciente';
+  $('shr').hidden=!five;$('copy').hidden=five||!media||media.type.startsWith('video');
+  if(five){const g=group();$('open').hidden=true;$('skip').disabled=true;$('who').textContent=g.length>1?`Próximos ${g.length}`:'Último paciente';$('shr').textContent=g.length>1?`Compartilhar com estes ${g.length}`:'Compartilhar com este';
+    const ol=document.createElement('ol');ol.style.listStyle='none';ol.style.padding=0;for(const x of g){const li=document.createElement('li');li.textContent=label(x);ol.append(li)}$('tel').replaceChildren(ol)}
   if(cur&&live){const t=encodeURIComponent(text(cur));$('open').href=S.via==='web'?`https://web.whatsapp.com/send?phone=${cur.tel}&text=${t}`:`https://wa.me/${cur.tel}?text=${t}`;$('open').dataset.id=cur.id}
   $('sample').hidden=live}
 function status(p){if(!p.tel)return['Número inválido','bad'];if(p.dup)return['Número repetido','bad'];if(S.off[p.id])return['Não recebe',''];
@@ -258,6 +271,17 @@ function after(){$('tip').textContent=$('note').textContent='';list();head();dra
 function unlog(tel,run){for(let i=S.log.length-1;i>=0;i--){const g=S.log[i];if(g.run!==run)continue;const k=g.to.findLastIndex(t=>t[0]===tel);if(k>=0){g.to.splice(k,1);if(!g.to.length)S.log.splice(i,1);return}}}
 // Grava antes de sair para o WhatsApp; a tela só muda depois que o link abriu.
 $('open').onclick=()=>{mark($('open').dataset.id,'open');setTimeout(after,400)};
+$('m1').onclick=()=>{S.mode=1;head();save()};$('m5').onclick=()=>{S.mode=5;$('tip').textContent='';head();save()};
+$('shr').onclick=async()=>{const g=group(),t=plain(),ids=g.map(p=>p.id);if(!g.length)return;
+  navigator.clipboard?.writeText(t).catch(()=>{});
+  const go=navigator.share({files:[file()],text:t});ids.forEach(i=>mark(i,'open'));
+  try{await go;after();$('tip').textContent='Se o texto não foi junto com a foto, cole: ele já está copiado.'}
+  catch(e){for(const i of ids){unlog(i,S.run);delete S.done[i]}S.hist=S.hist.filter(h=>!ids.includes(h));save();after();$('tip').textContent=e.name==='AbortError'?'Compartilhamento cancelado. Ninguém foi marcado.':'O celular não conseguiu compartilhar este arquivo. Use o modo Um por um.'}};
+$('vc').onclick=()=>{const all=P.filter(on);if(!has()||!all.length){$('xmsg').textContent='Marque quem vai para a agenda primeiro.';return}
+  const nw=all.filter(p=>!S.vcf[p.tel]),l=nw.length?nw:all,q=v=>v.replace(/[\\;,]/g,'\\$&').replace(/\s+/g,' ');
+  give('contatos_agenda','vcf',l.map(p=>`BEGIN:VCARD\r\nVERSION:3.0\r\nN:;${q(label(p))};;;\r\nFN:${q(label(p))}\r\nTEL;TYPE=CELL:+${p.tel}\r\nEND:VCARD\r\n`).join(''),'text/vcard');
+  l.forEach(p=>S.vcf[p.tel]=1);save();$('xmsg').textContent=`${l.length} contatos${nw.length&&nw.length<all.length?' novos':''} no arquivo. Abra no celular para salvar na agenda.`};
+if(self!==top)$('vc').hidden=true;
 $('skip').onclick=()=>{if(cur){mark(cur.id,'skip');after()}};
 $('undo').onclick=()=>{const id=S.hist.pop();if(S.done[id]==='open')unlog(id,S.run);delete S.done[id];save();after()};
 $('reset').onclick=()=>{S.done={};S.hist=[];S.run++;list();head();save();scrollTo(0,0)};
@@ -265,12 +289,14 @@ let armed;$('wipe').onclick=()=>{const b=$('wipe');if(!armed){b.textContent='Apa
   clearTimeout(armed);armed=0;b.textContent='Apagar todos os dados';S=blank();try{localStorage.removeItem(KEY)}catch(e){}$('mdel').click();$('note').textContent='';draw();scrollTo(0,0)};
 $('mpick').onclick=()=>$('mfile').click();
 const db=(mode,f)=>new Promise((ok,no)=>{const q=indexedDB.open('painel-msg',1);q.onupgradeneeded=()=>q.result.createObjectStore('m');q.onerror=()=>no(q.error);q.onsuccess=()=>{const t=q.result.transaction('m',mode),x=f(t.objectStore('m'));t.oncomplete=()=>{ok(x.result);q.result.close()};t.onerror=()=>no(t.error)}});
-function showMedia(f){media=f;mediaUrl=URL.createObjectURL(f);const v=f.type.startsWith('video'),el=document.createElement(v?'video':'img');el.src=mediaUrl;if(v)el.controls=true;else el.alt='Foto escolhida';$('prev').replaceChildren(el);$('mdel').hidden=false;$('copy').hidden=v;$('tip').textContent=v?'Lembre de anexar o vídeo em cada conversa.':'Copie a foto e cole em cada conversa.'}
+function showMedia(f){media=f;mediaUrl=URL.createObjectURL(f);const v=f.type.startsWith('video'),el=document.createElement(v?'video':'img');el.src=mediaUrl;if(v)el.controls=true;else el.alt='Foto escolhida';$('prev').replaceChildren(el);$('mdel').hidden=false;$('copy').hidden=v;$('tip').textContent=v?'Lembre de anexar o vídeo em cada conversa.':'Copie a foto uma vez só. Ela serve para todas as conversas.'}
 async function thumb(f){try{const i=new Image(),u=URL.createObjectURL(f);i.src=u;await i.decode();const k=Math.min(1,160/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,i.naturalWidth*k);c.height=Math.max(1,i.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);return c.toDataURL('image/jpeg',.7)}catch(e){return ''}}
-$('mfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';$('mdel').click();showMedia(f);
-  const v=f.type.startsWith('video'),m=S.media={key:[f.name,f.size,f.lastModified].join('|'),name:f.name,kind:v?'Vídeo':'Foto',thumb:''};save();
-  db('readwrite',s=>s.put(f,'atual')).catch(()=>{});if(!v){m.thumb=await thumb(f);save()}};
-$('mdel').onclick=()=>{if(mediaUrl)URL.revokeObjectURL(mediaUrl);media=null;mediaUrl='';S.media=null;save();db('readwrite',s=>s.delete('atual')).catch(()=>{});$('prev').replaceChildren();$('mdel').hidden=$('copy').hidden=true;$('tip').textContent=''};
+async function shrink(f){if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;try{const i=new Image(),u=URL.createObjectURL(f);i.src=u;await i.decode();URL.revokeObjectURL(u);const k=Math.min(1,1600/Math.max(i.naturalWidth,i.naturalHeight));if(k===1&&f.size<6e5)return f;
+  const c=document.createElement('canvas');c.width=i.naturalWidth*k;c.height=i.naturalHeight*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f}catch(e){return f}}
+$('mfile').onchange=async e=>{const o=e.target.files[0];if(!o)return;e.target.value='';$('mdel').click();const f=await shrink(o);showMedia(f);
+  const v=f.type.startsWith('video'),m=S.media={key:[o.name,o.size,o.lastModified].join('|'),name:f.name,kind:v?'Vídeo':'Foto',thumb:''};save();
+  db('readwrite',s=>s.put(f,'atual')).catch(()=>{});head();if(!v){m.thumb=await thumb(f);save()}};
+$('mdel').onclick=()=>{if(mediaUrl)URL.revokeObjectURL(mediaUrl);media=null;mediaUrl='';S.media=null;save();db('readwrite',s=>s.delete('atual')).catch(()=>{});$('prev').replaceChildren();$('mdel').hidden=$('copy').hidden=true;$('tip').textContent='';head()};
 // Histórico
 let view=1,hn=40;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -341,6 +367,6 @@ $('copy').onclick=async()=>{try{
   catch(e){$('tip').textContent='Este navegador não deixou copiar a foto. Anexe pelo clipe do WhatsApp.'}};
 addEventListener('claude:export',e=>{e.detail.setRows('#hist',flat());e.detail.setRows('#list',P.map(p=>({Nome:p.name,Telefone:p.tel?show(p.tel):p.raw,Situação:status(p)[0]})))});
 const hot=self.claude?.hot;hot?.snapshot?.(()=>S);
-const boot=d=>{let s=d&&d.msg!=null?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}S={...blank(),...(s||{})};draw();if(S.media)db('readonly',s=>s.get('atual')).then(f=>{if(f)showMedia(f);else $('tip').textContent='Escolha a foto ou o vídeo de novo.'}).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})};
+const boot=d=>{let s=d&&d.msg!=null?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}S={...blank(),...(s||{})};draw();if(S.media)db('readonly',s=>s.get('atual')).then(f=>{if(f){showMedia(f);head()}else $('tip').textContent='Escolha a foto ou o vídeo de novo.'}).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})};
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 }</script></body></html>
