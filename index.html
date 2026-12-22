@@ -13,7 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system
 h1,h2,p{margin:0}h2{font-size:24px;line-height:1.15;font-weight:800}
 button,.btn,select,input,textarea{font:inherit;color:inherit;border-radius:10px}
 button,.btn{min-height:44px;padding:9px 16px;border:1.5px solid var(--line);background:none;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-select,input[type=search],textarea{min-height:44px;padding:9px 12px;border:1.5px solid var(--line);background:var(--field);width:100%;font-size:16px}
+select,input[type=search],input[type=text],input[type=tel],textarea{min-height:44px;padding:9px 12px;border:1.5px solid var(--line);background:var(--field);width:100%;font-size:16px}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.soft{color:var(--soft);font-size:14px}
 button:disabled{opacity:.5;cursor:default}
@@ -57,13 +57,16 @@ section>*+*{margin-top:12px}
 textarea{resize:vertical}#prev img,#prev video{max-width:100%;max-height:220px;border-radius:10px;display:block}
 .danger{color:var(--bad)}
 #file{position:absolute;width:1px;height:1px;opacity:0}body:has(#file:focus-visible) label[for=file]{outline:3px solid var(--sun);outline-offset:2px}
-body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#note{font-weight:600;margin-top:12px}
+body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}#addBox button,#addBox p{grid-column:1/-1}#addBox p:empty{display:none}
+#list li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}#list li label{flex:1;border:0}#list li button{padding:6px 10px;font-size:14px}
+#note{font-weight:600;margin-top:12px}
 </style>
 <main class="in"><div class="cols">
 <section><h2>Quem vai receber</h2>
 <p id="sample" class="soft">Os nomes abaixo são exemplos. Eles somem quando você carrega a sua lista.</p>
-<div class="row"><label id="pick" for="file" class="btn">Escolher planilha</label><button id="pasteBtn" type="button" aria-expanded="false">Colar lista</button><input id="file" type="file" accept=".xlsx,.xls,.csv,.ods,.txt" aria-label="Escolher planilha"></div>
-<div id="pasteBox" hidden><label for="paste" class="soft">Copie as colunas de nome e telefone da planilha e cole aqui</label><textarea id="paste" rows="5"></textarea><button id="pasteGo" type="button" style="margin-top:8px">Usar esta lista</button></div>
+<div class="row"><label id="pick" for="file" class="btn">Escolher planilha</label><button id="addBtn" type="button" aria-expanded="false">Adicionar paciente</button><button id="pasteBtn" type="button" aria-expanded="false">Colar lista</button><input id="file" type="file" accept=".xlsx,.xls,.csv,.ods,.txt" aria-label="Escolher planilha"></div>
+<form id="addBox" hidden><label class="soft">Nome<input id="an" type="text" autocomplete="off"></label><label class="soft">Telefone com DDD<input id="at" type="tel" autocomplete="off" placeholder="(21) 99999-9999"></label><button type="submit">Adicionar à lista</button><p id="addMsg" role="status"></p></form>
+<div id="pasteBox" hidden><label for="paste" class="soft">Copie as colunas de nome e telefone da planilha e cole aqui</label><textarea id="paste" rows="5"></textarea><div class="row" style="margin-top:8px"><button id="pasteAdd" type="button">Somar à lista atual</button><button id="pasteGo" type="button">Trocar a lista atual</button></div></div>
 <p id="err" class="danger" role="alert"></p>
 <div id="map" hidden><label class="soft">Coluna do nome<select id="cn"></select></label><label class="soft">Coluna do telefone<select id="cp"></select></label></div>
 <input id="q" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
@@ -87,7 +90,7 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#note{font-wei
 <script>{
 const $=i=>document.getElementById(i),KEY='painel-msg-1';
 const DEF='Olá, {nome}! Aqui é da clínica. Temos um recado para você.\n\nSe não quiser mais receber nossas mensagens, responda SAIR.';
-const blank=()=>({rows:null,cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
+const blank=()=>({rows:null,add:[],cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
 let S=blank(),P=[],shown=150,media=null,mediaUrl='',cur=null;
 const EX=[['Ana Souza','(11) 95555-0101'],['Bruno Lima','(11) 95555-0102'],['Carla Mendes','(11) 95555-0103']];
 function phone(v){
@@ -100,16 +103,18 @@ function phone(v){
     if(/^[1-9][1-9](9\d{8}|[2-5]\d{7})$/.test(d))return '55'+d;
   }return ''}
 const show=t=>t.startsWith('55')?`(${t.slice(2,4)}) ${t.slice(4,-4)}-${t.slice(-4)}`:'+'+t;
+const has=()=>!!(S.rows||S.add.length);
 function build(){
   const seen={};
-  P=(S.rows||EX).map((r,i)=>{const name=String(r[S.rows?S.cn:0]??'').trim(),raw=String(r[S.rows?S.cp:1]??'').trim(),tel=phone(raw);
-    const p={id:tel&&!seen[tel]?tel:'r'+i,name,raw,tel,dup:!!(tel&&seen[tel])};if(tel)seen[tel]=1;return p}).filter(p=>p.name||p.raw)}
+  const src=has()?[...(S.rows||[]).map(r=>[r[S.cn],r[S.cp]]),...S.add]:EX,from=S.rows?S.rows.length:0;
+  P=src.map((r,i)=>{const name=String(r[0]??'').trim(),raw=String(r[1]??'').trim(),tel=phone(raw);
+    const p={id:tel&&!seen[tel]?tel:'r'+i,name,raw,tel,dup:!!(tel&&seen[tel]),extra:has()&&i>=from?i-from:-1};if(tel)seen[tel]=1;return p}).filter(p=>p.name||p.raw)}
 const ok=p=>p.tel&&!p.dup,on=p=>ok(p)&&!S.off[p.id];
 function text(p){const f=(p.name.split(/\s+/)[0]||''),n=f&&f===f.toUpperCase()?f[0]+f.slice(1).toLowerCase():f;
   return S.msg.replace(/\{nome completo\}/gi,()=>p.name).replace(/\{nome\}/gi,()=>n)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function head(){
-  const live=!!S.rows,sel=P.filter(on),dn=sel.filter(p=>S.done[p.id]).length;
+  const live=has(),sel=P.filter(on),dn=sel.filter(p=>S.done[p.id]).length;
   cur=sel.find(p=>!S.done[p.id])||null;
   $('count').textContent=live?`${dn} de ${sel.length}`:'';$('fill').style.width=(live&&sel.length?dn/sel.length*100:0)+'%';
   $('open').hidden=!live||!cur;$('start').hidden=live;$('skip').disabled=!live||!cur;$('undo').disabled=!S.hist.length;
@@ -127,7 +132,9 @@ function list(){
     const li=document.createElement('li'),l=document.createElement('label'),c=document.createElement('input'),m=document.createElement('span'),b=document.createElement('b'),n=document.createElement('span'),s=document.createElement('span');
     c.type='checkbox';c.checked=on(p);c.disabled=!ok(p);c.onchange=()=>{if(c.checked)delete S.off[p.id];else S.off[p.id]=1;l.className=on(p)?'':'off';[s.textContent,s.className]=stat(p);tot();head();save()};
     b.textContent=p.name||'Sem nome';n.className='soft';n.textContent=p.tel?show(p.tel):p.raw||'Sem telefone';m.append(b,n);
-    [s.textContent,s.className]=stat(p);l.className=on(p)?'':'off';l.append(c,m,s);li.append(l);return li}));
+    [s.textContent,s.className]=stat(p);l.className=on(p)?'':'off';l.append(c,m,s);li.append(l);
+    if(p.extra>=0){const x=document.createElement('button');x.type='button';x.textContent='Remover';x.setAttribute('aria-label','Remover '+(p.name||'paciente'));x.onclick=()=>{S.add.splice(p.extra,1);if(!p.dup&&p.tel){delete S.done[p.id];S.hist=S.hist.filter(h=>h!==p.id)}draw();save()};li.append(x)}
+    return li}));
   $('more').hidden=f.length<=shown;tot()}
 const stat=p=>{const[a,b]=status(p);return[a,'st '+b]};
 function tot(){const bad=P.filter(p=>!p.tel).length,dup=P.filter(p=>p.dup).length;
@@ -194,7 +201,20 @@ addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)open(f)});
 $('pasteBtn').onclick=()=>{const h=$('pasteBox').hidden;$('pasteBox').hidden=!h;$('pasteBtn').setAttribute('aria-expanded',h);if(h)$('paste').focus()};
-$('pasteGo').onclick=()=>attempt(()=>{load($('paste').value.split(/\r?\n/).map(l=>{if(/[\t;]/.test(l))return l.split(/[\t;]/);const m=l.match(/^(.*?)[\s,:-]*(\+?\(?\d[\d\s().-]{7,})$/);return m?[m[1],m[2]]:[l,'']}));$('paste').value='';$('pasteBox').hidden=true;$('pasteBtn').setAttribute('aria-expanded',false)});
+const lines=()=>$('paste').value.split(/\r?\n/).filter(l=>l.trim()).map(l=>{if(/[\t;]/.test(l))return l.split(/[\t;]/);const m=l.match(/^(.*?)[\s,:-]*(\+?\(?\d[\d\s().-]{7,})$/);return m?[m[1],m[2]]:[l,'']});
+const shut=()=>{$('paste').value='';$('pasteBox').hidden=true;$('pasteBtn').setAttribute('aria-expanded',false)};
+$('pasteGo').onclick=()=>attempt(()=>{load(lines());shut()});
+function plus(pairs){build();const have=new Set(has()?P.filter(p=>p.tel).map(p=>p.tel):[]);let n=0,dup=0,bad=0;
+  for(const[a,b]of pairs){const t=phone(b);if(!t)bad++;else if(have.has(t))dup++;else{have.add(t);delete S.off[t];S.add.push([a.trim(),b.trim()]);n++}}
+  if(n){$('q').value='';draw();save()}return{n,dup,bad}}
+$('pasteAdd').onclick=()=>{const w=lines().map(r=>{const i=r.findIndex(c=>phone(c));return[r.find((c,k)=>k!==i&&/[a-zà-ú]{2}/i.test(c))||'',i<0?'':r[i]]}),x=plus(w);
+  if(x.n)shut();$('err').textContent=`${x.n} adicionados`+(x.dup?`, ${x.dup} já estavam na lista`:'')+(x.bad?`, ${x.bad} sem telefone válido`:'')+'.'};
+$('addBtn').onclick=()=>{const h=$('addBox').hidden;$('addBox').hidden=!h;$('addBtn').setAttribute('aria-expanded',h);$('addMsg').textContent='';if(h)$('an').focus()};
+$('addBox').onsubmit=e=>{e.preventDefault();const a=$('an').value.trim(),b=$('at').value.trim(),t=phone(b),m=$('addMsg');
+  if(!a){m.textContent='Escreva o nome.';$('an').focus();return}
+  if(!t){m.textContent='Confira o telefone. Ele precisa ter DDD, ou + e o código do país.';$('at').focus();return}
+  const x=plus([[a,b]]);if(x.dup){m.textContent='Este número já está na lista'+((P.find(p=>p.tel===t)||{}).name?`, em ${P.find(p=>p.tel===t).name}.`:'.');return}
+  m.textContent=`${a} entrou na lista.`;$('an').value=$('at').value='';$('an').focus()};
 for(const k of['cn','cp'])$(k).onchange=e=>{S[k]=+e.target.value;S.done={};S.hist=[];draw();save()};
 $('q').oninput=()=>{shown=150;list()};$('more').onclick=()=>{shown+=150;list()};
 $('all').onclick=()=>{P.forEach(p=>delete S.off[p.id]);list();head();save()};
