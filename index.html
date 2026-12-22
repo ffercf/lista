@@ -72,6 +72,8 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{displa
 <input id="q" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
 <div class="row"><button id="all" type="button">Marcar todos</button><button id="none" type="button">Desmarcar todos</button><span id="sum" class="soft"></span></div>
 <ul id="list"></ul><button id="more" type="button" hidden>Mostrar mais</button>
+<div class="row"><button id="xl" type="button">Baixar planilha atualizada</button><button id="xc" type="button">Copiar contatos</button></div>
+<p id="xmsg" role="status" class="soft">Junta os contatos importados e os adicionados em uma lista só.</p>
 </section>
 <section class="msg"><h2>Mensagem</h2>
 <label for="msg" class="soft">Use {nome} para o primeiro nome e {nome completo} para o nome inteiro</label>
@@ -86,11 +88,30 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{displa
 <p class="soft">“Aberta” quer dizer que a conversa foi aberta. O painel não consegue saber se você apertou enviar.</p>
 <div class="row"><button id="reset" type="button">Começar novo envio</button><button id="wipe" type="button" class="danger">Apagar todos os dados</button></div>
 <p class="soft">A lista fica salva só neste navegador. Em computador compartilhado, apague os dados ao terminar.</p>
-</section></div></main>
+</section></div>
+<style>
+#hs{margin-top:56px;border-top:6px solid var(--blue);padding-top:28px}
+#hs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#hist details{border-bottom:1px solid var(--line)}#hist summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:14px 0;cursor:pointer;list-style:none}
+#hist summary::-webkit-details-marker{display:none}#hist summary b{overflow-wrap:anywhere}#hist summary .soft{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hist details[open]>summary>.soft{display:none}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+.md{display:flex;gap:10px;align-items:center;margin:0 0 12px;overflow-wrap:anywhere}.md img{width:72px;height:72px;object-fit:cover;border-radius:8px}
+.rc{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.rc>span{flex:1}.rc button{padding:6px 10px;font-size:14px}
+.one{padding:12px 0;border-top:1px solid var(--line)}.one p{margin-bottom:8px}
+</style>
+<section id="hs"><h2>Histórico de envios</h2>
+<p class="soft">Guarda a data, o texto e a foto ou o vídeo de cada conversa aberta pelo painel. Se abriu e não enviou, toque em Não enviei.</p>
+<div class="row"><button id="hv1" type="button" aria-pressed="true">Por envio</button><button id="hv2" type="button" aria-pressed="false">Por paciente</button></div>
+<input id="hq" type="search" placeholder="Buscar paciente, número ou texto" aria-label="Buscar no histórico">
+<div id="hist"></div><button id="hmore" type="button" hidden>Mostrar mais</button>
+<div class="row"><button id="hcopy" type="button">Copiar para o Excel</button><button id="bk" type="button">Baixar cópia de segurança</button><button id="rs" type="button">Restaurar cópia</button><input id="rsf" type="file" accept=".json,application/json" hidden></div>
+<p id="hmsg" role="status" class="soft"></p>
+</section></main>
 <script>{
 const $=i=>document.getElementById(i),KEY='painel-msg-1';
 const DEF='Olá, {nome}! Aqui é da clínica. Temos um recado para você.\n\nSe não quiser mais receber nossas mensagens, responda SAIR.';
-const blank=()=>({rows:null,add:[],cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
+const blank=()=>({rows:null,add:[],log:[],run:0,media:null,cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
 let S=blank(),P=[],shown=150,media=null,mediaUrl='',cur=null;
 const EX=[['Ana Souza','(11) 95555-0101'],['Bruno Lima','(11) 95555-0102'],['Carla Mendes','(11) 95555-0103']];
 function phone(v){
@@ -110,9 +131,9 @@ function build(){
   P=src.map((r,i)=>{const name=String(r[0]??'').trim(),raw=String(r[1]??'').trim(),tel=phone(raw);
     const p={id:tel&&!seen[tel]?tel:'r'+i,name,raw,tel,dup:!!(tel&&seen[tel]),extra:has()&&i>=from?i-from:-1};if(tel)seen[tel]=1;return p}).filter(p=>p.name||p.raw)}
 const ok=p=>p.tel&&!p.dup,on=p=>ok(p)&&!S.off[p.id];
-function text(p){const f=(p.name.split(/\s+/)[0]||''),n=f&&f===f.toUpperCase()?f[0]+f.slice(1).toLowerCase():f;
-  return S.msg.replace(/\{nome completo\}/gi,()=>p.name).replace(/\{nome\}/gi,()=>n)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function text(p,msg=S.msg){const f=(p.name.split(/\s+/)[0]||''),n=f&&f===f.toUpperCase()?f[0]+f.slice(1).toLowerCase():f;
+  return msg.replace(/\{nome completo\}/gi,()=>p.name).replace(/\{nome\}/gi,()=>n)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('note').textContent='Atenção: este navegador não conseguiu gravar os dados. Baixe uma cópia de segurança do histórico.'}}
 function head(){
   const live=has(),sel=P.filter(on),dn=sel.filter(p=>S.done[p.id]).length;
   cur=sel.find(p=>!S.done[p.id])||null;
@@ -126,12 +147,13 @@ function head(){
 function status(p){if(!p.tel)return['Número inválido','bad'];if(p.dup)return['Número repetido','bad'];if(S.off[p.id])return['Não recebe',''];
   return S.done[p.id]==='open'?['Aberta','ok']:S.done[p.id]==='skip'?['Pulada','']:['Na fila','']}
 function list(){
+  const last={};for(const g of S.log)for(const t of g.to)last[t[0]]=Math.max(last[t[0]]||0,t[2]);
   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=norm($('q').value.trim()),qd=q.replace(/\D/g,'');
   const f=P.filter(p=>!q||norm(p.name).includes(q)||(qd&&(p.tel||p.raw).replace(/\D/g,'').includes(qd)));
   $('list').replaceChildren(...f.slice(0,shown).map(p=>{
     const li=document.createElement('li'),l=document.createElement('label'),c=document.createElement('input'),m=document.createElement('span'),b=document.createElement('b'),n=document.createElement('span'),s=document.createElement('span');
     c.type='checkbox';c.checked=on(p);c.disabled=!ok(p);c.onchange=()=>{if(c.checked)delete S.off[p.id];else S.off[p.id]=1;l.className=on(p)?'':'off';[s.textContent,s.className]=stat(p);tot();head();save()};
-    b.textContent=p.name||'Sem nome';n.className='soft';n.textContent=p.tel?show(p.tel):p.raw||'Sem telefone';m.append(b,n);
+    b.textContent=p.name||'Sem nome';n.className='soft';n.textContent=(p.tel?show(p.tel):p.raw||'Sem telefone')+(last[p.tel]?`, última em ${day(last[p.tel])}`:'');m.append(b,n);
     [s.textContent,s.className]=stat(p);l.className=on(p)?'':'off';l.append(c,m,s);li.append(l);
     if(p.extra>=0){const x=document.createElement('button');x.type='button';x.textContent='Remover';x.setAttribute('aria-label','Remover '+(p.name||'paciente'));x.onclick=()=>{S.add.splice(p.extra,1);if(!p.dup&&p.tel){delete S.done[p.id];S.hist=S.hist.filter(h=>h!==p.id)}draw();save()};li.append(x)}
     return li}));
@@ -142,7 +164,7 @@ function tot(){const bad=P.filter(p=>!p.tel).length,dup=P.filter(p=>p.dup).lengt
 function cols(){
   $('map').hidden=!S.rows;if(!S.rows)return;const n=Math.max(...S.rows.map(r=>r.length));
   for(const k of['cn','cp']){$(k).replaceChildren(...Array.from({length:n},(_,i)=>{const e=S.rows.find(r=>String(r[i]??'').trim());return new Option((S.heads?.[i]||'Coluna '+(i+1))+(e?` (${String(e[i]).slice(0,22)})`:''),i)}));$(k).value=S[k]}}
-function draw(){build();cols();$('msg').value=S.msg;$('via').value=S.via;list();head()}
+function draw(){build();cols();drawHist();$('msg').value=S.msg;$('via').value=S.via;list();head()}
 function load(rows){
   rows=rows.map(r=>Array.from(r,c=>c==null?'':String(c))).filter(r=>r.some(c=>c.trim()));
   if(!rows.length)throw Error('A lista está vazia.');
@@ -154,7 +176,9 @@ function load(rows){
   const pref=heads?heads.findIndex((h,i)=>/whats|celular/i.test(h)&&score[i]>=best*.5):-1,cp=pref>=0?pref:score.indexOf(best);
   let cn=heads?heads.findIndex((h,i)=>i!==cp&&/nome|paciente|cliente/i.test(h)):-1;
   if(cn<0){const a=Array.from({length:n},(_,i)=>i===cp?-1:rows.filter(r=>/[a-zà-ú]{2}/i.test(r[i]||'')&&!/@/.test(r[i])).length);cn=a.indexOf(Math.max(...a));if(cn<0)cn=0}
-  S={...S,rows,heads,cn,cp,done:{},hist:[]};shown=150;$('q').value='';$('err').textContent='';draw();save()}
+  const inFile=new Set(rows.map(r=>phone(r[cp])).filter(Boolean)),ri=heads?heads.findIndex(h=>/^\s*recebe\s*$/i.test(h)):-1;
+  if(ri>=0)for(const r of rows)if(/^\s*n[aã]o/i.test(r[ri]||'')&&phone(r[cp]))S.off[phone(r[cp])]=1;
+  S={...S,add:S.add.filter(a=>!inFile.has(phone(a[1]))),rows,heads,cn,cp,done:{},hist:[],run:S.run+1};shown=150;$('q').value='';$('err').textContent='';draw();save()}
 function attempt(f){try{f()}catch(e){$('err').textContent=e.message||'Não consegui ler esta lista.'}}
 // Lê .xlsx direto no navegador: um .xlsx é um zip com arquivos XML.
 async function unzip(buf){
@@ -215,28 +239,105 @@ $('addBox').onsubmit=e=>{e.preventDefault();const a=$('an').value.trim(),b=$('at
   if(!t){m.textContent='Confira o telefone. Ele precisa ter DDD, ou + e o código do país.';$('at').focus();return}
   const x=plus([[a,b]]);if(x.dup){m.textContent='Este número já está na lista'+((P.find(p=>p.tel===t)||{}).name?`, em ${P.find(p=>p.tel===t).name}.`:'.');return}
   m.textContent=`${a} entrou na lista.`;$('an').value=$('at').value='';$('an').focus()};
-for(const k of['cn','cp'])$(k).onchange=e=>{S[k]=+e.target.value;S.done={};S.hist=[];draw();save()};
+for(const k of['cn','cp'])$(k).onchange=e=>{S[k]=+e.target.value;S.done={};S.hist=[];S.run++;draw();save()};
 $('q').oninput=()=>{shown=150;list()};$('more').onclick=()=>{shown+=150;list()};
 $('all').onclick=()=>{P.forEach(p=>delete S.off[p.id]);list();head();save()};
 $('none').onclick=()=>{P.filter(ok).forEach(p=>S.off[p.id]=1);list();head();save()};
 $('msg').oninput=e=>{S.msg=e.target.value;head();save()};$('via').onchange=e=>{S.via=e.target.value;head();save()};
 document.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{const m=$('msg');m.setRangeText(b.dataset.ins,m.selectionStart,m.selectionEnd,'end');S.msg=m.value;head();save();m.focus()});
-function mark(id,v){if(!id||S.done[id])return;S.done[id]=v;S.hist.push(id);$('tip').textContent=$('note').textContent='';list();head();save()}
-$('open').onclick=()=>{const id=$('open').dataset.id;setTimeout(()=>mark(id,'open'),400)};
-$('skip').onclick=()=>cur&&mark(cur.id,'skip');
-$('undo').onclick=()=>{delete S.done[S.hist.pop()];list();head();save()};
-$('reset').onclick=()=>{S.done={};S.hist=[];list();head();save();scrollTo(0,0)};
-let armed;$('wipe').onclick=()=>{const b=$('wipe');if(!armed){b.textContent='Toque de novo para apagar';armed=setTimeout(()=>{armed=0;b.textContent='Apagar todos os dados'},4000);return}
+const day=t=>new Date(t).toLocaleDateString('pt-BR'),when=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+function mark(id,v){if(!id||S.done[id])return;const p=P.find(p=>p.id===id);S.done[id]=v;S.hist.push(id);
+  if(v==='open'&&p){let g=S.log[S.log.length-1];const k=S.media?.key||'';
+    if(!g||g.run!==S.run||g.msg!==S.msg||(g.media?.key||'')!==k){g={run:S.run,at:Date.now(),msg:S.msg,media:S.media,to:[]};S.log.push(g)}
+    g.to.push([p.tel,p.name,Date.now()])}
+  save()}
+function after(){$('tip').textContent=$('note').textContent='';list();head();drawHist()}
+function unlog(tel,run){for(let i=S.log.length-1;i>=0;i--){const g=S.log[i];if(g.run!==run)continue;const k=g.to.findLastIndex(t=>t[0]===tel);if(k>=0){g.to.splice(k,1);if(!g.to.length)S.log.splice(i,1);return}}}
+// Grava antes de sair para o WhatsApp; a tela só muda depois que o link abriu.
+$('open').onclick=()=>{mark($('open').dataset.id,'open');setTimeout(after,400)};
+$('skip').onclick=()=>{if(cur){mark(cur.id,'skip');after()}};
+$('undo').onclick=()=>{const id=S.hist.pop();if(S.done[id]==='open')unlog(id,S.run);delete S.done[id];save();after()};
+$('reset').onclick=()=>{S.done={};S.hist=[];S.run++;list();head();save();scrollTo(0,0)};
+let armed;$('wipe').onclick=()=>{const b=$('wipe');if(!armed){b.textContent='Apaga lista e histórico. Toque de novo';armed=setTimeout(()=>{armed=0;b.textContent='Apagar todos os dados'},4000);return}
   clearTimeout(armed);armed=0;b.textContent='Apagar todos os dados';S=blank();try{localStorage.removeItem(KEY)}catch(e){}$('mdel').click();$('note').textContent='';draw();scrollTo(0,0)};
 $('mpick').onclick=()=>$('mfile').click();
-$('mfile').onchange=e=>{const f=e.target.files[0];if(!f)return;$('mdel').click();media=f;mediaUrl=URL.createObjectURL(f);const v=f.type.startsWith('video'),el=document.createElement(v?'video':'img');el.src=mediaUrl;if(v)el.controls=true;else el.alt='Foto escolhida';$('prev').append(el);$('mdel').hidden=false;$('copy').hidden=v;$('tip').textContent=v?'Lembre de anexar o vídeo em cada conversa.':'Copie a foto e cole em cada conversa.';e.target.value=''};
-$('mdel').onclick=()=>{if(mediaUrl)URL.revokeObjectURL(mediaUrl);media=null;mediaUrl='';$('prev').replaceChildren();$('mdel').hidden=$('copy').hidden=true;$('tip').textContent=''};
+const db=(mode,f)=>new Promise((ok,no)=>{const q=indexedDB.open('painel-msg',1);q.onupgradeneeded=()=>q.result.createObjectStore('m');q.onerror=()=>no(q.error);q.onsuccess=()=>{const t=q.result.transaction('m',mode),x=f(t.objectStore('m'));t.oncomplete=()=>{ok(x.result);q.result.close()};t.onerror=()=>no(t.error)}});
+function showMedia(f){media=f;mediaUrl=URL.createObjectURL(f);const v=f.type.startsWith('video'),el=document.createElement(v?'video':'img');el.src=mediaUrl;if(v)el.controls=true;else el.alt='Foto escolhida';$('prev').replaceChildren(el);$('mdel').hidden=false;$('copy').hidden=v;$('tip').textContent=v?'Lembre de anexar o vídeo em cada conversa.':'Copie a foto e cole em cada conversa.'}
+async function thumb(f){try{const i=new Image(),u=URL.createObjectURL(f);i.src=u;await i.decode();const k=Math.min(1,160/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,i.naturalWidth*k);c.height=Math.max(1,i.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);return c.toDataURL('image/jpeg',.7)}catch(e){return ''}}
+$('mfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';$('mdel').click();showMedia(f);
+  const v=f.type.startsWith('video'),m=S.media={key:[f.name,f.size,f.lastModified].join('|'),name:f.name,kind:v?'Vídeo':'Foto',thumb:''};save();
+  db('readwrite',s=>s.put(f,'atual')).catch(()=>{});if(!v){m.thumb=await thumb(f);save()}};
+$('mdel').onclick=()=>{if(mediaUrl)URL.revokeObjectURL(mediaUrl);media=null;mediaUrl='';S.media=null;save();db('readwrite',s=>s.delete('atual')).catch(()=>{});$('prev').replaceChildren();$('mdel').hidden=$('copy').hidden=true;$('tip').textContent=''};
+// Histórico
+let view=1,hn=40;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const med=m=>{const d=el('div','md');if(m.thumb&&/^data:image\/jpeg;base64,/.test(m.thumb)){const i=el('img');i.src=m.thumb;i.alt='';d.append(i)}d.append(el('span','',`${m.kind}: ${m.name}`));return d};
+const fill=(msg,name)=>text({name},msg);
+function fold(title,side,sub,body){const d=el('details'),u=el('summary');u.append(el('b','',title),el('span','st',side),el('span','soft',sub));d.append(u);let ok;d.ontoggle=()=>{if(d.open&&!ok){ok=1;d.append(...body())}};return d}
+function drawHist(){
+  const q=norm($('hq').value.trim()),qd=q.replace(/\D/g,''),hit=t=>norm(t[1]).includes(q)||(qd.length>3&&t[0].includes(qd));
+  let out=[];
+  if(view===1)out=S.log.map((g,i)=>({g,i})).reverse().map(({g})=>({g,to:!q||norm(g.msg).includes(q)?g.to:g.to.filter(hit)})).filter(x=>x.to.length).map(({g,to})=>()=>fold(when(g.at),`${to.length} ${to.length===1?'paciente':'pacientes'}`,(g.media?g.media.kind+' + ':'')+g.msg.replace(/\s+/g,' '),()=>[el('div','txt',g.msg),...(g.media?[med(g.media)]:[]),...to.map(t=>{
+      const w=el('div','rc'),a=el('span'),b=el('button','','Não enviei');b.type='button';a.append(el('b','',t[1]||'Sem nome'),el('div','soft',`${show(t[0])}, ${when(t[2])}`));
+      b.onclick=()=>{const k=g.to.indexOf(t);if(k<0)return;g.to.splice(k,1);if(!g.to.length)S.log.splice(S.log.indexOf(g),1);if(g.run===S.run){delete S.done[t[0]];S.hist=S.hist.filter(h=>h!==t[0])}save();list();head();if(g.to.length)w.remove();else drawHist()};
+      w.append(a,b);return w})]));
+  else{const m=new Map();for(const g of S.log)for(const t of g.to){if(!m.has(t[0]))m.set(t[0],[]);m.get(t[0]).push({g,t})}
+    out=[...m.values()].filter(a=>!q||a.some(x=>hit(x.t)||norm(x.g.msg).includes(q))).sort((a,b)=>a.at(-1).t[1].localeCompare(b.at(-1).t[1],'pt-BR')).map(a=>()=>{const z=a.at(-1);
+      return fold(z.t[1]||'Sem nome',`${a.length} ${a.length===1?'envio':'envios'}`,`${show(z.t[0])}, último em ${day(z.t[2])}`,()=>a.slice().reverse().map(({g,t})=>{const o=el('div','one');o.append(el('p','soft',when(t[2])),el('div','txt',fill(g.msg,t[1])),...(g.media?[med(g.media)]:[]));return o}))})}
+  $('hist').replaceChildren(...(out.length?out.slice(0,hn).map(f=>f()):[el('p','soft',S.log.length?'Nada encontrado.':'Nenhum envio ainda. O primeiro aparece aqui quando você abrir uma conversa.')]));
+  $('hmore').hidden=out.length<=hn}
+for(const v of[1,2])$('hv'+v).onclick=()=>{view=v;hn=40;for(const k of[1,2])$('hv'+k).setAttribute('aria-pressed',k===v);drawHist()};
+$('hq').oninput=()=>{hn=40;drawHist()};$('hmore').onclick=()=>{hn+=40;drawHist()};
+const flat=()=>S.log.flatMap(g=>g.to.map(t=>({Data:when(t[2]),Paciente:t[1],Telefone:show(t[0]),Mensagem:fill(g.msg,t[1]),Arquivo:g.media?`${g.media.kind}: ${g.media.name}`:''})));
+$('hcopy').onclick=async()=>{const f=flat();if(!f.length){$('hmsg').textContent='O histórico está vazio.';return}
+  const c=v=>'"'+String(v).replace(/^([=+@-])/,"'$1").replace(/"/g,'""')+'"',t=[Object.keys(f[0]),...f.map(Object.values)].map(a=>a.map(c).join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(t);$('hmsg').textContent=`${f.length} envios copiados. Cole numa planilha.`}catch(e){$('hmsg').textContent='Este navegador não deixou copiar.'}};
+if(self!==top)$('bk').hidden=true; // no Claude a página não pode baixar arquivos
+function give(name,ext,data,type){const a=el('a'),d=new Date(),z=n=>String(n).padStart(2,'0');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=`${name}_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.${ext}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+// Planilha única: colunas originais + adicionados, com último envio e quem recebe.
+function table(){
+  const w=S.rows?Math.max(S.heads?.length||0,...S.rows.map(r=>r.length)):2,cn=S.rows?S.cn:0,cp=S.rows?S.cp:1;
+  const H=Array.from({length:w},(_,i)=>String(S.heads?.[i]||(i===cn?'NOME':i===cp?'CONTATO':'')).trim());
+  const col=(re,n)=>{let i=H.findIndex((h,k)=>k!==cn&&k!==cp&&re.test(h));if(i<0)i=H.push(n)-1;return i};
+  const st=col(/status|[uú]ltimo envio/i,'ÚLTIMO ENVIO'),rc=col(/^recebe$/i,'RECEBE'),last={};
+  for(const g of S.log)for(const t of g.to)last[t[0]]=Math.max(last[t[0]]||0,t[2]);
+  const rows=[...(S.rows||[]).map(r=>r.slice()),...S.add.map(a=>{const r=[];r[cn]=a[0];r[cp]=a[1];return r})].map(r=>{const t=phone(r[cp]);
+    r=Array.from({length:H.length},(_,i)=>String(r[i]??'').trim());if(t&&last[t])r[st]='enviado em '+day(last[t]);r[rc]=!t?'Sem telefone válido':S.off[t]?'Não':'Sim';return r}).filter(r=>r[cn]||r[cp]);
+  return[H,...rows]}
+const CRC=Array.from({length:256},(_,n)=>{for(let k=8;k--;)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function zip(files){const enc=new TextEncoder(),out=[],dir=[];let at=0,dl=0;
+  for(const[n,t]of files){const nm=enc.encode(n),d=enc.encode(t);let c=~0;for(const b of d)c=CRC[(c^b)&255]^(c>>>8);c=~c>>>0;
+    const h=new DataView(new ArrayBuffer(30)),e=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,33,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+    e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(14,33,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,nm.length,true);e.setUint32(42,at,true);
+    out.push(h.buffer,nm,d);dir.push(e.buffer,nm);at+=30+nm.length+d.length;dl+=46+nm.length}
+  const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,dl,true);z.setUint32(16,at,true);
+  return new Blob([...out,...dir,z.buffer])}
+function book(T){const x=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),A=i=>(i>25?A(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26),X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',N='http://schemas.openxmlformats.org/',M=N+'spreadsheetml/2006/main',R=N+'officeDocument/2006/relationships',P=N+'package/2006/',C='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const wd=T[0].map((_,i)=>Math.min(48,Math.max(12,...T.map(r=>r[i].length+3))));
+  return zip([['[Content_Types].xml',`${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${C}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${C}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${C}styles+xml"/></Types>`],
+  ['_rels/.rels',`${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="CONTATOS" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+  ['xl/worksheets/sheet1.xml',`${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${wd.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${T.map((r,n)=>`<row r="${n+1}">${r.map((v,i)=>v===''?'':`<c r="${A(i)}${n+1}" t="inlineStr"${n?'':' s="1"'}><is><t xml:space="preserve">${x(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`]])}
+if(self!==top)$('xl').hidden=true;
+$('xl').onclick=()=>{if(!has()){$('xmsg').textContent='Carregue ou adicione contatos primeiro.';return}const T=table();give('contatos_atualizados','xlsx',book(T),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');$('xmsg').textContent=`Planilha gerada com ${T.length-1} contatos.`};
+$('xc').onclick=async()=>{if(!has()){$('xmsg').textContent='Carregue ou adicione contatos primeiro.';return}const T=table();try{await navigator.clipboard.writeText(T.map(r=>r.map(v=>'"'+v.replace(/^([=+@-])/,"'$1").replace(/"/g,'""')+'"').join('\t')).join('\n'));$('xmsg').textContent=`${T.length-1} contatos copiados. Cole numa planilha.`}catch(e){$('xmsg').textContent='Este navegador não deixou copiar.'}};
+$('bk').onclick=()=>{give('painel_copia','json',JSON.stringify({painel:1,S}),'application/json');$('hmsg').textContent='Cópia gerada. Ela contém dados dos pacientes: guarde em lugar seguro.'};
+$('rs').onclick=()=>$('rsf').click();
+$('rsf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.painel||!Array.isArray(j.S?.log))throw 0;
+  const key=g=>g.at+'|'+g.msg,have=new Map(S.log.map(g=>[key(g),g]));
+  if(!has())S={...blank(),...j.S,media:S.media};
+  else{for(const g of j.S.log){const h=have.get(key(g));if(!h)S.log.push({...g,run:-1});else for(const t of g.to)if(!h.to.some(x=>x[0]===t[0]&&x[2]===t[2]))h.to.push(t)}S.log.sort((a,b)=>a.at-b.at)}
+  draw();save();$('hmsg').textContent='Cópia restaurada.'}catch(x){$('hmsg').textContent='Este arquivo não é uma cópia de segurança do painel.'}};
 $('copy').onclick=async()=>{try{
   const png=(async()=>{const i=new Image();i.src=mediaUrl;await i.decode();const k=Math.min(1,2000/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=i.naturalWidth*k;c.height=i.naturalHeight*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return new Promise((r,j)=>c.toBlob(b=>b?r(b):j(Error()),'image/png'))})();
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);$('tip').textContent='Foto copiada. Cole em cada conversa.'}
   catch(e){$('tip').textContent='Este navegador não deixou copiar a foto. Anexe pelo clipe do WhatsApp.'}};
-addEventListener('claude:export',e=>e.detail.setRows('#list',P.map(p=>({Nome:p.name,Telefone:p.tel?show(p.tel):p.raw,Situação:status(p)[0]}))));
+addEventListener('claude:export',e=>{e.detail.setRows('#hist',flat());e.detail.setRows('#list',P.map(p=>({Nome:p.name,Telefone:p.tel?show(p.tel):p.raw,Situação:status(p)[0]})))});
 const hot=self.claude?.hot;hot?.snapshot?.(()=>S);
-const boot=d=>{let s=d&&d.msg!=null?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}S={...blank(),...(s||{})};draw()};
+const boot=d=>{let s=d&&d.msg!=null?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}S={...blank(),...(s||{})};draw();if(S.media)db('readonly',s=>s.get('atual')).then(f=>{if(f)showMedia(f);else $('tip').textContent='Escolha a foto ou o vídeo de novo.'}).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})};
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 }</script></body></html>
