@@ -30,7 +30,6 @@ button:disabled{opacity:.5;cursor:default}
 #who{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;overflow-wrap:anywhere}
 #tel{margin:8px 0 20px;font-size:18px}
 #open{background:var(--sun);color:#11142a;border:0;font-size:20px;font-weight:800;min-height:64px;width:100%;margin-bottom:10px}
-#shr{background:var(--sun);color:#11142a;border:0!important;font-size:20px;font-weight:800;min-height:64px;width:100%;margin-bottom:10px}#modes{margin:-8px 0 20px}#modes [aria-pressed=true]{background:#fff;color:#1f3fd6}#tel ol{margin:0;padding-left:22px}
 #top button:not(#open){border-color:#ffffff80}
 #bub{background:#fff;color:#11142a;border-radius:18px 18px 18px 4px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 #top .soft{color:#e2e7ff}
@@ -39,14 +38,13 @@ button:disabled{opacity:.5;cursor:default}
 <header id="top"><div class="in">
 <div class="row" style="justify-content:space-between"><h1>Painel de mensagens</h1><span id="count" aria-live="polite"></span></div>
 <div id="bar"><div id="fill"></div></div>
-<div id="modes" class="row" role="group" aria-label="Modo de envio" hidden><button id="m1" type="button">Um por um</button><button id="m5" type="button">Foto para 5 por vez</button></div>
 <div class="go"><div>
 <p id="who">Carregue sua planilha</p><p id="tel"></p>
 <a id="open" class="btn" target="_blank" rel="noopener" hidden>Abrir conversa</a>
-<button id="shr" type="button" hidden></button><label id="start" for="file" class="btn" style="font-weight:800;background:var(--sun);color:#11142a;border:0;font-size:20px;min-height:64px;width:100%;margin-bottom:10px">Escolher planilha</label>
+<label id="start" for="file" class="btn" style="font-weight:800;background:var(--sun);color:#11142a;border:0;font-size:20px;min-height:64px;width:100%;margin-bottom:10px">Escolher planilha</label>
 <div class="row"><button id="skip" type="button">Pular</button><button id="undo" type="button">Voltar um</button><button id="copy" type="button" hidden>Copiar foto</button></div>
 <p id="note" role="status"></p><p id="tip" class="soft" style="margin-top:12px" aria-live="polite"></p>
-</div><div><p class="soft" style="margin-bottom:6px"><span id="bl">Mensagem para este paciente</span></p><div id="bub"></div></div></div>
+</div><div><p class="soft" style="margin-bottom:6px">Mensagem para este paciente</p><div id="bub"></div></div></div>
 </div></header>
 
 <style>
@@ -86,7 +84,7 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{displa
 <div class="row"><button type="button" data-ins="{nome}">Inserir nome</button><button type="button" data-ins="{nome completo}">Inserir nome completo</button></div>
 <label class="soft" style="display:block">Abrir conversas em<select id="via"><option value="app">Aplicativo do WhatsApp</option><option value="web">WhatsApp Web, no computador</option></select></label>
 <h2 style="margin-top:32px">Foto ou vídeo</h2>
-<p class="soft">No celular, o jeito mais rápido é o modo Foto para 5 por vez, que aparece no topo depois que você escolhe o arquivo. No modo um por um, copie a foto uma vez só e cole em cada conversa.</p>
+<p class="soft">Copie a foto uma vez só e cole em cada conversa. O vídeo, você anexa pelo clipe do WhatsApp.</p>
 <div class="row"><button id="mpick" type="button">Escolher foto ou vídeo</button><button id="mdel" type="button" hidden>Remover</button><input id="mfile" type="file" accept="image/*,video/*" hidden></div>
 <div id="prev"></div>
 <h2 style="margin-top:32px">Envio</h2>
@@ -116,7 +114,7 @@ body.drag #top{outline:6px dashed var(--sun);outline-offset:-10px}#addBox{displa
 <script>{
 const $=i=>document.getElementById(i),KEY='painel-msg-1';
 const DEF='Olá, {nome}! Aqui é da clínica. Temos um recado para você.\n\nSe não quiser mais receber nossas mensagens, responda SAIR.';
-const blank=()=>({rows:null,add:[],log:[],run:0,media:null,mode:1,num:{},vcf:{},cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
+const blank=()=>({rows:null,add:[],log:[],run:0,media:null,num:{},vcf:{},cn:0,cp:1,off:{},done:{},hist:[],msg:DEF,via:'app'});
 let S=blank(),P=[],shown=150,media=null,mediaUrl='',cur=null;
 const EX=[['Ana Souza','(11) 95555-0101'],['Bruno Lima','(11) 95555-0102'],['Carla Mendes','(11) 95555-0103']];
 function phone(v){
@@ -139,10 +137,6 @@ const ok=p=>p.tel&&!p.dup,on=p=>ok(p)&&!S.off[p.id];
 function text(p,msg=S.msg){const f=(p.name.split(/\s+/)[0]||''),n=f&&f===f.toUpperCase()?f[0]+f.slice(1).toLowerCase():f;
   return msg.replace(/\{nome completo\}/gi,()=>p.name).replace(/\{nome\}/gi,()=>n)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('note').textContent='Atenção: este navegador não conseguiu gravar os dados. Baixe uma cópia de segurança do histórico.'}}
-const canShare=()=>{try{return self===top&&!!media&&!!navigator.canShare&&navigator.canShare({files:[file()]})}catch(e){return false}};
-const file=()=>new File([media],S.media?.name||media.name||'foto.jpg',{type:media.type});
-const group=()=>P.filter(p=>on(p)&&!S.done[p.id]).slice(0,5);
-const plain=()=>S.msg.replace(/,?[ \t]*\{nome( completo)?\}/gi,'');
 // Número fixo de cada paciente, para achar rápido na agenda e no WhatsApp.
 function label(p){if(!S.num[p.tel])S.num[p.tel]=Math.max(0,...Object.values(S.num))+1;return`Paciente ${String(S.num[p.tel]).padStart(3,'0')} ${p.name}`.trim()}
 function head(){
@@ -152,12 +146,7 @@ function head(){
   $('open').hidden=!live||!cur;$('start').hidden=live;$('skip').disabled=!live||!cur;$('undo').disabled=!S.hist.length;
   $('who').textContent=!live?'Carregue sua planilha':cur?cur.name||'Sem nome':sel.length?'Lista concluída':'Ninguém marcado';
   $('tel').textContent=!live?'Escolha o arquivo ou arraste para cá':cur?show(cur.tel):sel.length?'Para mandar outra mensagem, toque em Começar novo envio.':'Marque quem vai receber na lista abaixo.';
-  const can=live&&canShare(),five=can&&S.mode===5&&!!cur;
-  $('modes').hidden=!can;$('m1').setAttribute('aria-pressed',S.mode!==5);$('m5').setAttribute('aria-pressed',S.mode===5);
-  const p=cur||sel[0]||P[0];$('bub').textContent=five?plain():p?text(p):S.msg;$('bl').textContent=five?'Mensagem para estes pacientes':'Mensagem para este paciente';
-  $('shr').hidden=!five;$('copy').hidden=five||!media||media.type.startsWith('video');
-  if(five){const g=group();$('open').hidden=true;$('skip').disabled=true;$('who').textContent=g.length>1?`Próximos ${g.length}`:'Último paciente';$('shr').textContent=g.length>1?`Compartilhar com estes ${g.length}`:'Compartilhar com este';
-    const ol=document.createElement('ol');ol.style.listStyle='none';ol.style.padding=0;for(const x of g){const li=document.createElement('li');li.textContent=label(x);ol.append(li)}$('tel').replaceChildren(ol)}
+  const p=cur||sel[0]||P[0];$('bub').textContent=p?text(p):S.msg;
   if(cur&&live){const t=encodeURIComponent(text(cur));$('open').href=S.via==='web'?`https://web.whatsapp.com/send?phone=${cur.tel}&text=${t}`:`https://wa.me/${cur.tel}?text=${t}`;$('open').dataset.id=cur.id}
   $('sample').hidden=live}
 function status(p){if(!p.tel)return['Número inválido','bad'];if(p.dup)return['Número repetido','bad'];if(S.off[p.id])return['Não recebe',''];
@@ -271,12 +260,6 @@ function after(){$('tip').textContent=$('note').textContent='';list();head();dra
 function unlog(tel,run){for(let i=S.log.length-1;i>=0;i--){const g=S.log[i];if(g.run!==run)continue;const k=g.to.findLastIndex(t=>t[0]===tel);if(k>=0){g.to.splice(k,1);if(!g.to.length)S.log.splice(i,1);return}}}
 // Grava antes de sair para o WhatsApp; a tela só muda depois que o link abriu.
 $('open').onclick=()=>{mark($('open').dataset.id,'open');setTimeout(after,400)};
-$('m1').onclick=()=>{S.mode=1;head();save()};$('m5').onclick=()=>{S.mode=5;$('tip').textContent='';head();save()};
-$('shr').onclick=async()=>{const g=group(),t=plain(),ids=g.map(p=>p.id);if(!g.length)return;
-  navigator.clipboard?.writeText(t).catch(()=>{});
-  const go=navigator.share({files:[file()],text:t});ids.forEach(i=>mark(i,'open'));
-  try{await go;after();$('tip').textContent='Se o texto não foi junto com a foto, cole: ele já está copiado.'}
-  catch(e){for(const i of ids){unlog(i,S.run);delete S.done[i]}S.hist=S.hist.filter(h=>!ids.includes(h));save();after();$('tip').textContent=e.name==='AbortError'?'Compartilhamento cancelado. Ninguém foi marcado.':'O celular não conseguiu compartilhar este arquivo. Use o modo Um por um.'}};
 $('vc').onclick=()=>{const all=P.filter(on);if(!has()||!all.length){$('xmsg').textContent='Marque quem vai para a agenda primeiro.';return}
   const nw=all.filter(p=>!S.vcf[p.tel]),l=nw.length?nw:all,q=v=>v.replace(/[\\;,]/g,'\\$&').replace(/\s+/g,' ');
   give('contatos_agenda','vcf',l.map(p=>`BEGIN:VCARD\r\nVERSION:3.0\r\nN:;${q(label(p))};;;\r\nFN:${q(label(p))}\r\nTEL;TYPE=CELL:+${p.tel}\r\nEND:VCARD\r\n`).join(''),'text/vcard');
